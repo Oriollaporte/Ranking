@@ -62,7 +62,8 @@ function pts(ga,gb){if(ga===gb||Math.max(ga,gb)!==9)return null;const w=Math.max
 function pairPoints(m){if(m.st==='rain')return[2,2];if(m.st==='played')return pts(m.ga,m.gb)||[0,0];if(m.st==='wo')return m.absent===m.a?[0,6]:[6,0];return[0,0];}
 function monthPts(mo){const r={};for(const m of mo.pairs){const[x,y]=pairPoints(m);r[m.a]=(r[m.a]||0)+x;r[m.b]=(r[m.b]||0)+y;}return r;}
 /* ===== Estat i persistència ===== */
-let pendingMe='',fails=0,lockUntil=0;
+let pendingMe='',fails=0,lockUntil=0,meTried=false;
+function rememberMe(n){try{if(n)localStorage.setItem('rk_me',n);else localStorage.removeItem('rk_me');}catch(e){}}
 let unsubR=null,keyR='',unsubD=null,yearD=null;
 let S=null,RES={},DOCS={},me='',isAdmin=false,tab='cls',saving=false;
 function startPts(i){return Math.max(1,5-Math.floor(i/5));} // 5 pts als 5 primers, 4 als 5 següents... mínim 1
@@ -147,7 +148,7 @@ function vMeus(){const mo=cur(),f=h('div');
   if(!me&&pendingMe){f.append(verifyCard());return f;}
   if(!me){f.append(h('div',{class:'card'},h('h2',{},'Qui ets?'),selectMe()));return f;}
   const inMonth=mo.start.some(x=>x.n===me);
-  f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),h('button',{class:'btn sec sm',onclick:()=>{me='';;render_()}},'Canvia')),
+  f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),h('button',{class:'btn sec sm',onclick:()=>{me='';rememberMe('');render_()}},'No sóc jo / canvia')),
      h('div',{class:'mut'},'Posició actual: '+(live(mo).findIndex(x=>x.n===me)+1)+' · '+(live(mo).find(x=>x.n===me)||{pts:0}).pts+' punts')));
   const ms=mo.pairs.filter(p=>p.a===me||p.b===me);
   f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?ms.map(m=>matchRow(m,me)):h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
@@ -169,7 +170,7 @@ function verifyCard(){const n=pendingMe,p=S.players[n],inp=dateInput('');
   return h('div',{class:'card'},h('h2',{},n),
     (p&&p.birth)?[h('p',{},'Per introduir dades, escriu la teva data de naixement:'),inp,
       h('button',{class:'btn',onclick:()=>{if(Date.now()<lockUntil)return toast('Massa intents. Espera un minut.');
-        if(inp.iso()&&inp.iso()===p.birth){me=n;pendingMe='';fails=0;render_();}
+        if(inp.iso()&&inp.iso()===p.birth){me=n;pendingMe='';fails=0;rememberMe(n);render_();}
         else{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0;}toast('Data incorrecta');}}},'Entra')]
       :h('p',{},'Aquest jugador encara no té data de naixement a l\'aplicació. Demana a l\'administrador que la posi.'),
     h('button',{class:'btn sec',onclick:()=>{pendingMe='';render_();}},'Cancel·la'));}
@@ -306,8 +307,8 @@ const TABS=[['cls','🏆','Classif.',vClassif],['meus','🎾','Els meus',vMeus],
 function resubscribe(){if(!fdb||!S)return;const k=S.year+'_'+MONTHS.indexOf(cur().name);
   if(k!==keyR){keyR=k;if(unsubR)unsubR();RES={};
     unsubR=fs.onSnapshot(fs.query(fs.collection(fdb,'results'),fs.where('k','==',k)),snap=>{snap.docChanges().forEach(c=>{RES[c.doc.id]=c.doc.data();});overlay();render_();});}}
-function render_(){const mn=document.getElementById('main');if(!S)return;resubscribe();const TB=TABS;if(!TB.some(t=>t[0]===tab))tab='cls';mn.replaceChildren(TB.find(t=>t[0]===tab)[3]());
-  document.getElementById('nav').replaceChildren(...TB.map(t=>h('button',{class:tab===t[0]?'on':'',onclick:()=>{pendingMe='';if(t[0]==='meus')me='';tab=t[0];render_();scrollTo(0,0)}},h('b',{},t[1]),t[2])));
+function render_(){const mn=document.getElementById('main');if(!S)return;if(!meTried){meTried=true;try{const n=localStorage.getItem('rk_me');if(n&&S.players[n]&&S.players[n].active&&!isAdmin)me=n;}catch(e){}}resubscribe();const TB=TABS;if(!TB.some(t=>t[0]===tab))tab='cls';mn.replaceChildren(TB.find(t=>t[0]===tab)[3]());
+  document.getElementById('nav').replaceChildren(...TB.map(t=>h('button',{class:tab===t[0]?'on':'',onclick:()=>{pendingMe='';if(t[0]==='meus'&&isAdmin)me='';tab=t[0];render_();scrollTo(0,0)}},h('b',{},t[1]),t[2])));
   document.getElementById('sub').textContent=' · '+(S.finished?'final '+S.year:cur().name+' '+S.year)+(fdb?'':' · mode prova');}
 function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;overlay();render_();return true;}}catch(e){}return false;}
 async function init(){
