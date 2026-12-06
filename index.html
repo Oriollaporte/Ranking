@@ -36,7 +36,7 @@ select,input{font-size:16px;padding:9px;border:1px solid #c8d1c3;border-radius:8
 </head>
 <body>
 <header><h1>🎾 Rànquing de Tennis <small id="sub"></small></h1></header>
-<main id="main"></main>
+<main id="main"><p style="padding:20px;color:#555">Carregant…</p></main>
 <nav id="nav"></nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script type="module">
@@ -357,9 +357,9 @@ function render_(){const mn=document.getElementById('main');if(!S)return;resubsc
 function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;if(!S.dinar)S.dinar=defDinar();overlay();render_();return true;}}catch(e){}return false;}
 async function init(){
   if(!fdb){try{const l=localStorage.getItem('rk_state');if(l)setState(l);}catch(e){}}
-  if(!S){S=newYear(SEED,2026);render_();}
+  if(!S&&SEED.length){S=newYear(SEED,2026);render_();}
   if(fdb){
-    fs.onSnapshot(fs.doc(fdb,'app','state'),snap=>{if(snap.exists()){if(!saving)setState(snap.data().json);}else{save();}},e=>toast('Sense connexió amb el servidor'));
+    fs.onSnapshot(fs.doc(fdb,'app','state'),snap=>{if(snap.exists()){if(!saving)setState(snap.data().json);}else{if(S)save();else document.getElementById('main').textContent='La base de dades és buida. Obre primer la versió amb la llista de jugadors.';}},e=>{document.getElementById('main').textContent='Sense connexió amb el servidor';toast('Sense connexió amb el servidor')});
   }
   render_();}
 init();
