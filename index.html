@@ -66,10 +66,9 @@ let pendingMe='',fails=0,lockUntil=0;
 let unsubR=null,keyR='',unsubD=null,yearD=null;
 let S=null,RES={},DOCS={},me='',isAdmin=false,tab='cls',saving=false;
 function startPts(i){return Math.max(1,5-Math.floor(i/5));} // 5 pts als 5 primers, 4 als 5 següents... mínim 1
-function defDinar(){return{title:"Dinar de final d'any",open:true,questions:[{id:'q1',label:'Talla de la samarreta',opts:['S','M','L','XL','XXL']}]};}
 function newYear(list,year){const players={};list.forEach(([n,b,a])=>players[n]={birth:b||'',active:a!==0});
   const start=list.filter(x=>x[2]!==0).map(([n],i)=>({n,pts:startPts(i)}));
-  const S0={v:1,year,dinar:defDinar(),dinarAns:{},adminPw:null,players,cur:0,finished:false,pendingAlta:[],pendingBaixa:[],months:[mkMonth(0,start)]};return S0;}
+  const S0={v:1,year,adminPw:null,players,cur:0,finished:false,pendingAlta:[],pendingBaixa:[],months:[mkMonth(0,start)]};return S0;}
 function mkMonth(i,start){return{name:MONTHS[i],status:'open',start,pairs:genPairs(start.map(x=>x.n)),end:null};}
 function bd(n){return(S.players[n]&&S.players[n].birth)||'9999-12-31';}
 function sortStand(arr){return arr.sort((a,b)=>b.pts-a.pts||(a.nou||0)-(b.nou||0)||bd(a.n).localeCompare(bd(b.n))||a.n.localeCompare(b.n,'ca'));}
@@ -105,10 +104,6 @@ function awardInfo(){const lists={prev:S.months[0].start.map(x=>x.n)};
   rows.sort((a,b)=>a.sum-b.sum||cmpCnt(a.cnt,b.cnt)||a.n.localeCompare(b.n,'ca'));
   return{rows,keys,done:keys.length===AWK.length};}
 const normK=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
-function answers(){if(fdb){const r={};Object.values(DOCS).forEach(d=>{if(d.y===S.year)r[d.name]=d.a;});return r;}return S.dinarAns||(S.dinarAns={});}
-async function saveAnswer(name,a){if(fdb){const id=S.year+'_'+normK(name),d={y:S.year,name,a,t:Date.now()};DOCS[id]=d;
-    try{await fs.setDoc(fs.doc(fdb,'dinar',id),d)}catch(e){toast("No s'ha pogut desar la resposta")}}
-  else{(S.dinarAns=S.dinarAns||{})[name]=a;await save();}}
 /* ===== Utilitats UI ===== */
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in(attrs||{})){const v=attrs[k];if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v);}
   kids.flat().forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c));});return e;}
@@ -159,17 +154,22 @@ function vMeus(){const mo=cur(),f=h('div');
     h('p',{class:'mut'},'Toca ✎ per introduir el resultat. Compta directament.')));return f;}
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function nameMatch(n,q){const ws=norm(n).split(/\s+/),qs=norm(q).trim().split(/\s+/).filter(Boolean);return qs.every(x=>ws.some(w=>w.startsWith(x)));}
+function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4),y=+s.slice(4);const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function fmtD(iso){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
+function dateInput(iso){const i=h('input',{type:'text',inputmode:'numeric',placeholder:'dd/mm/aaaa',maxlength:'10',autocomplete:'off',value:fmtD(iso)});
+  i.addEventListener('input',()=>{const g=i.value.replace(/\D/g,'').slice(0,8);i.value=g.length>4?g.slice(0,2)+'/'+g.slice(2,4)+'/'+g.slice(4):g.length>2?g.slice(0,2)+'/'+g.slice(2):g;});
+  i.iso=()=>parseD(i.value);return i;}
 function picker(names,ph,onPick){const box=h('div');box.value='';const inp=h('input',{placeholder:ph,autocomplete:'off'});const list=h('div');
   const draw=()=>{list.replaceChildren();const q=inp.value.trim();if(!q)return;const ms=names.filter(n=>nameMatch(n,q)).slice(0,8);
     if(!ms.length){list.append(h('p',{class:'mut'},'Cap coincidència'));return;}
     ms.forEach(n=>list.append(h('div',{class:'match',style:'cursor:pointer',onclick:()=>{box.value=n;inp.value=n;list.replaceChildren();if(onPick)onPick(n)}},h('b',{},n))));};
   inp.addEventListener('input',()=>{box.value='';draw()});box.append(inp,list);return box;}
 function chooseMe(n){if(isAdmin){me=n;pendingMe='';}else{pendingMe=n;}render_();}
-function verifyCard(){const n=pendingMe,p=S.players[n],inp=h('input',{type:'date'});
+function verifyCard(){const n=pendingMe,p=S.players[n],inp=dateInput('');
   return h('div',{class:'card'},h('h2',{},n),
     (p&&p.birth)?[h('p',{},'Per introduir dades, escriu la teva data de naixement:'),inp,
       h('button',{class:'btn',onclick:()=>{if(Date.now()<lockUntil)return toast('Massa intents. Espera un minut.');
-        if(inp.value&&inp.value===p.birth){me=n;pendingMe='';fails=0;render_();}
+        if(inp.iso()&&inp.iso()===p.birth){me=n;pendingMe='';fails=0;render_();}
         else{fails++;if(fails>=5){lockUntil=Date.now()+60000;fails=0;}toast('Data incorrecta');}}},'Entra')]
       :h('p',{},'Aquest jugador encara no té data de naixement a l\'aplicació. Demana a l\'administrador que la posi.'),
     h('button',{class:'btn sec',onclick:()=>{pendingMe='';render_();}},'Cancel·la'));}
@@ -204,32 +204,23 @@ function vPremis(){const f=h('div'),closed=S.months.filter(m=>m.end);
     h('p',{class:'mut'},'Posició a final de cada mes, des del desembre anterior fins a novembre (el desembre compta per a l\'any següent). Guanya la suma més baixa; amb empat, qui ha quedat més cops primer, després més cops segon… Els mesos sense jugar compten l\'última posició.'),
     table(A.rows.map((r,i)=>({...r,i,cls:r.n===me?'me':''})),[{t:'#',f:r=>r.i+1},{t:'Jugador',f:r=>h('div',{},r.n+(r.active?'':' (baixa)'),h('div',{class:'mut'},r.pos.join(' · ')))},{t:'Suma',n:1,f:r=>h('b',{},r.sum)}])));
   return f;}
-function vDinar(){const f=h('div'),D=S.dinar;
-  if(!me&&pendingMe){f.append(verifyCard());return f;}
-  if(!me){f.append(h('div',{class:'card'},h('h2',{},'🍽 '+D.title),h('p',{},'Identifica\'t per respondre l\'enquesta (també si has deixat de jugar):'),picker(Object.keys(S.players),'Escriu les primeres lletres del teu nom…',chooseMe)));return f;}
-  const mine=answers()[me]||{};
-  f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Respons com a'),h('b',{},me)),h('button',{class:'btn sec sm',onclick:()=>{me='';render_()}},'Canvia')),
-    h('div',{class:'mut'},D.open?'Pots canviar les respostes fins que es tanqui l\'enquesta.':'Enquesta tancada.')));
-  D.questions.filter(q=>q.vis!==false).forEach(q=>f.append(h('div',{class:'card'},h('h3',{},q.label),
-    q.opts.map(o=>h('button',{class:'btn '+(mine[q.id]===o?'':'sec'),style:'display:block;width:100%;text-align:left;margin:4px 0',disabled:!D.open,onclick:async()=>{const a={...(answers()[me]||{}),[q.id]:o};await saveAnswer(me,a);render_();}},(mine[q.id]===o?'✅ ':'')+o)))));
-  return f;}
 function adminPlayers(){const detail=h('div');
   const allNames=()=>[...new Set(Object.keys(S.players).concat(S.pendingAlta.map(a=>a.name)))];
   const pk=picker(allNames(),'Cerca un jugador (primeres lletres)…',n=>show(n));
   function show(n){detail.replaceChildren();const pa=S.pendingAlta.find(x=>x.name===n);
     if(pa){detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag pend'},'Alta programada (entra en tancar el mes)')),
-      h('div',{class:'mut'},'Data de naixement'),h('input',{type:'date',value:pa.birth||'',onchange:async e=>{pa.birth=e.target.value;await save();toast('Data desada')}}),
+      h('div',{class:'mut'},'Data de naixement'),(()=>{const di=dateInput(pa.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');pa.birth=v;await save();toast('Data desada')});return di;})(),
       h('button',{class:'btn sec',onclick:async()=>{S.pendingAlta=S.pendingAlta.filter(x=>x.name!==n);await save();detail.replaceChildren();toast('Alta cancel·lada')}},'Cancel·la l\'alta')));return;}
     const p=S.players[n];if(!p)return;const pend=S.pendingBaixa.includes(n);
     const cnt=Object.values(S.players).filter(x=>x.birth&&x.birth===p.birth).length;
     const st=pend?['pend','Baixa programada (efectiva en tancar el mes)']:p.active?['ok','D\'alta']:['wo','De baixa'];
     detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag '+st[0]},st[1])),
       h('div',{class:'mut'},'Data de naixement'+(!p.birth?' · SENSE DATA':cnt>1?' · repetida amb algú altre':'')),
-      h('input',{type:'date',value:p.birth||'',onchange:async e=>{p.birth=e.target.value;await save();toast('Data desada');show(n)}}),
+      (()=>{const di=dateInput(p.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');p.birth=v;await save();toast('Data desada');show(n)});return di;})(),
       p.active&&!pend?h('button',{class:'btn red',onclick:()=>ask('Baixa de '+n+': els seus partits i punts ja jugats es conserven; només desapareix de la classificació i dels rivals del mes següent (es farà en tancar el mes).','Dona de baixa',async()=>{S.pendingBaixa.push(n);await save();show(n);toast('Baixa programada')})},'Dona de baixa'):null,
       (!p.active&&!pend)?h('button',{class:'btn',onclick:()=>ask('Reactivar '+n+': entrarà a l\'última posició amb els punts de l\'últim, en tancar el mes.','Reactiva',async()=>{S.pendingAlta.push({name:n,birth:p.birth||''});await save();show(n);toast('Reactivació programada')})},'Reactiva el jugador'):null,
       pend?h('button',{class:'btn sec',onclick:async()=>{S.pendingBaixa=S.pendingBaixa.filter(x=>x!==n);await save();show(n);toast('Baixa cancel·lada')}},'Cancel·la la baixa'):null));}
-  const addIn=h('input',{placeholder:'Nom i cognoms del jugador nou'}),bIn=h('input',{type:'date'});
+  const addIn=h('input',{placeholder:'Nom i cognoms del jugador nou'}),bIn=dateInput('');
   const miss=Object.values(S.players).filter(x=>!x.birth).length,dups={};Object.values(S.players).forEach(x=>{if(x.birth)dups[x.birth]=(dups[x.birth]||0)+1;});
   const nd=Object.values(S.players).filter(x=>x.birth&&dups[x.birth]>1).length;
   let flt='all';const dbBox=h('div');
@@ -244,8 +235,8 @@ function adminPlayers(){const detail=h('div');
   return h('div',{class:'card'},h('h2',{},'Manteniment de jugadors'),
     h('p',{class:'mut'},'Cerca un jugador per veure si és d\'alta o de baixa, canviar-li la data de naixement o donar-lo de baixa. Sense data: '+miss+' · Amb data repetida: '+nd+'.'),pk,detail,dbDet,
     h('h3',{},'Nou jugador (alta)'),addIn,h('div',{class:'mut'},'Data de naixement'),bIn,
-    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.value)return toast('Cal nom i data de naixement');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
-      S.pendingAlta.push({name:n,birth:bIn.value});await save();render_();toast('Alta programada: entra a l\'última posició en tancar el mes')}},'Dona d\'alta'),
+    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.iso())return toast('Cal nom i una data de naixement vàlida (dd/mm/aaaa)');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
+      S.pendingAlta.push({name:n,birth:bIn.iso()});await save();render_();toast('Alta programada: entra a l\'última posició en tancar el mes')}},'Dona d\'alta'),
     S.pendingAlta.length?h('p',{class:'mut'},'Altes pendents: '+S.pendingAlta.map(x=>x.name).join(', ')):null,
     S.pendingBaixa.length?h('p',{class:'mut'},'Baixes pendents: '+S.pendingBaixa.join(', ')):null);}
 function realResult(mo,p){let ga=p.real?p.real.ga:null,gb=p.real?p.real.gb:null,da=null,dbb=null;const box=h('div');
@@ -274,7 +265,7 @@ async function startNewYear(){const last=S.months[S.months.length-1],A=awardInfo
   const extra=Object.keys(S.players).filter(n=>S.players[n].active&&!endNames.includes(n));
   const list=[...endNames,...extra].map(n=>[n,S.players[n].birth||'']);
   if(!(await saveArchive(y,arch)))return;
-  const old=S;S=newYear(list,y+1);S.adminPw=old.adminPw;S.archiveYears=[...(old.archiveYears||[]),y];S.dinarOn=false;
+  const old=S;S=newYear(list,y+1);S.adminPw=old.adminPw;S.archiveYears=[...(old.archiveYears||[]),y];
   if(!fdb)S.archive={...(old.archive||{}),[y]:arch};
   histYear=null;await save();render_();toast('Any '+(y+1)+' començat');}
 function adminAdj(){const card=h('div',{class:'card'},h('h2',{},'Correcció de punts'));
@@ -286,39 +277,6 @@ function adminAdj(){const card=h('div',{class:'card'},h('h2',{},'Correcció de p
       mo.adj.push({id:'a'+Date.now().toString(36),n:pk.value,pts:v,reason:why.value.trim(),t:Date.now()});await save();render_();toast('Correcció afegida')}},'Afegeix al mes en curs'));
   if(mo.adj.length)card.append(h('h3',{},'Correccions d\'aquest mes'),mo.adj.map(a=>h('div',{class:'match'},h('span',{},h('b',{},a.n),' '+(a.pts>0?'+':'')+a.pts,h('div',{class:'mut'},a.reason)),h('button',{class:'btn sm sec',onclick:async()=>{mo.adj=mo.adj.filter(x=>x.id!==a.id);await save();render_()}},'Treu'))));
   return card;}
-function adminDinar(){const D=S.dinar,ans=answers(),all=Object.keys(S.players),active=all.filter(n=>S.players[n].active);
-  const sortN=a=>a.slice().sort((x,y)=>x.localeCompare(y,'ca'));
-  const vq=D.questions.filter(q=>q.vis!==false);
-  const lab=h('input',{placeholder:'Pregunta (p. ex. Primer plat)'}),opt=h('input',{placeholder:'Opcions separades per comes'});
-  const card=h('div',{class:'card'},h('h2',{},'🍽 Enquesta del dinar'),h('p',{class:'mut'},'Només tu veus els resultats. Els jugadors (també els de baixa) només veuen les preguntes marcades com a visibles.'),
-    h('div',{},h('b',{},'Pestanya Dinar per als jugadors: '),S.dinarOn?'ACTIVADA':'amagada'),
-    h('button',{class:'btn '+(S.dinarOn?'sec':''),onclick:async()=>{S.dinarOn=!S.dinarOn;await save();render_()}},S.dinarOn?'Amaga la pestanya Dinar':'Activa la pestanya Dinar'),
-    h('button',{class:'btn sec',onclick:async()=>{D.open=!D.open;await save();render_()}},D.open?'Tanca l\'enquesta':'Reobre l\'enquesta'));
-  D.questions.forEach(q=>{card.append(h('div',{class:'card',style:'margin-top:8px'},h('b',{},q.label),h('span',{class:'tag '+(q.vis!==false?'ok':'pend')},q.vis!==false?'visible':'oculta'),
-    q.opts.map(o=>{const who=sortN(all.filter(n=>ans[n]&&ans[n][q.id]===o));
-      return h('details',{},h('summary',{},h('span',{class:'big',style:'font-size:18px'},String(who.length)),'  '+o),who.length?who.map(n=>h('div',{class:'mut'},n+(S.players[n].active?'':' (baixa)'))):h('div',{class:'mut'},'Ningú encara'));}),
-    h('button',{class:'btn sm sec',onclick:async()=>{q.vis=q.vis===false;await save();render_()}},q.vis!==false?'Amaga als jugadors':'Mostra als jugadors'),
-    h('button',{class:'btn sm sec',onclick:()=>{const inp=h('input',{value:q.opts.join(', ')});const m=modal([h('h2',{},q.label),h('p',{class:'mut'},'Opcions separades per comes'),inp,h('button',{class:'btn',onclick:async()=>{const o=inp.value.split(',').map(x=>x.trim()).filter(Boolean);if(o.length<2)return toast('Almenys 2 opcions');q.opts=o;m.remove();await save();render_()}},'Desa'),h('button',{class:'btn sec',onclick:()=>m.remove()},'Tanca')])}},'Edita opcions'),
-    h('button',{class:'btn sm red',onclick:()=>ask('Esborrar la pregunta «'+q.label+'» i les seves respostes?','Esborra',async()=>{D.questions=D.questions.filter(x=>x.id!==q.id);await save();render_()})},'Esborra pregunta')));});
-  card.append(h('h3',{},'Afegeix pregunta (queda oculta als jugadors fins que la mostris)'),lab,opt,
-    h('button',{class:'btn',onclick:async()=>{const l=lab.value.trim(),o=opt.value.split(',').map(x=>x.trim()).filter(Boolean);if(!l||o.length<2)return toast('Cal el text i almenys 2 opcions');D.questions.push({id:'q'+Date.now().toString(36),label:l,opts:o,vis:false});await save();render_()}},'Afegeix'));
-  // qui ha respost / falta (només actius i preguntes visibles)
-  const pend=sortN(active.filter(n=>!ans[n]||vq.some(q=>!ans[n][q.id])));
-  const baixaResp=all.filter(n=>!S.players[n].active&&ans[n]).length;
-  card.append(h('p',{class:'mut'},'Han respost tot (preguntes visibles): '+(active.length-pend.length)+' de '+active.length+' jugadors actius'+(baixaResp?' · més '+baixaResp+' de baixa':'')),
-    pend.length?h('details',{},h('summary',{},'Falten ('+pend.length+')'),h('div',{class:'mut'},pend.join(', '))):null);
-  // taula per jugador
-  const sq=h('input',{placeholder:'Cerca jugador (primeres lletres)…',autocomplete:'off'}),tb=h('div',{style:'overflow-x:auto'});
-  const rows0=sortN(all.filter(n=>active.includes(n)||ans[n]));
-  const drawT=()=>{const rs=rows0.filter(n=>!sq.value.trim()||nameMatch(n,sq.value)).map(n=>({n}));
-    tb.replaceChildren(rs.length?table(rs,[{t:'Jugador',f:r=>r.n+(S.players[r.n].active?'':' (baixa)')},...D.questions.map(q=>({t:q.label,f:r=>(ans[r.n]&&ans[r.n][q.id])||'—'}))]):h('p',{class:'mut'},'Cap coincidència'));};
-  sq.addEventListener('input',drawT);drawT();
-  card.append(h('h3',{},'Respostes per jugador'),sq,tb);
-  // resum per copiar
-  const summary=()=>D.questions.map(q=>q.label+':\n'+q.opts.map(o=>'  '+o+': '+all.filter(n=>ans[n]&&ans[n][q.id]===o).length).join('\n')).join('\n\n');
-  card.append(h('button',{class:'btn sec',onclick:()=>{const txt=summary();const ta=h('textarea',{readonly:true,style:'width:100%;height:220px;font-size:14px'});ta.value=txt;
-    const m=modal([h('h2',{},'Resum de la comanda'),ta,h('button',{class:'btn',onclick:async()=>{try{await navigator.clipboard.writeText(txt);toast('Copiat')}catch(e){ta.select();toast('Selecciona i copia el text')}}},'Copia'),h('button',{class:'btn sec',onclick:()=>m.remove()},'Tanca')]);}},'Resum per copiar (totals per opció)'));
-  return card;}
 function vAdmin(){const f=h('div');
   if(!isAdmin){const inp=h('input',{type:'password',placeholder:S.adminPw?'Contrasenya d\'administrador':'Crea una contrasenya (primer accés)'});
     f.append(h('div',{class:'card'},h('h2',{},'Administrador'),inp,h('button',{class:'btn',onclick:async()=>{const v=inp.value;if(!v)return;
@@ -328,7 +286,6 @@ function vAdmin(){const f=h('div');
     S.finished?[h('p',{},'Campionat acabat. Guanyador: '+S.champion),h('button',{class:'btn',onclick:()=>ask('Començar l\'any '+(S.year+1)+'? L\'any '+S.year+' queda arxivat (es pot consultar a l\'Historial). El gener comença amb l\'ordre final de desembre i els punts inicials; els jugadors de baixa no hi passen.','Comença l\'any nou',startNewYear)},'Comença l\'any '+(S.year+1))]:[h('p',{},mo.name+': '+mo.pairs.filter(p=>p.st!=='pend').length+'/'+mo.pairs.length+' partits amb resultat. Els pendents compten 0 punts.'),
       h('button',{class:'btn',onclick:()=>ask('Tancar '+mo.name+'? Se sumaran els punts, es recalcularà la classificació i es generaran els rivals del mes següent'+(mo.name==='Juny'?' (Setembre; juliol i agost no es juga)':'')+'.','Tanca el mes',async()=>{closeMonth();await save();render_();toast('Mes tancat')})},'Tanca '+mo.name)]));
   f.append(adminAdj());
-  f.append(adminDinar());
   f.append(adminPlayers());
   const fi=h('input',{type:'file',accept:'.xlsx,.xls,.xlsm,.csv'});
   f.append(h('div',{class:'card'},h('h2',{},'Carrega la llista inicial (Excel)'),h('p',{class:'mut'},'Columnes: nom, posició i data de naixement. Reinicia el campionat: assigna els punts inicials (5 als 5 primers, 4 als 5 següents… mínim 1) i genera els rivals de gener.'),fi,
@@ -345,16 +302,14 @@ function loadXlsx(fi){const file=fi.files[0];if(!file)return toast('Tria un fitx
   ask('Es carregaran '+list.length+' jugadors i es reiniciarà el campionat (es perden els resultats actuals).','Carrega',async()=>{const pw=S.adminPw;S=newYear(list,S.year+1);S.adminPw=pw;await save();render_();toast('Llista carregada')});
   }catch(err){toast('Error llegint el fitxer')}};r.readAsArrayBuffer(file);}
 /* ===== Navegació ===== */
-const TABS=[['cls','🏆','Classif.',vClassif],['meus','🎾','Els meus',vMeus],['res','📋','Resultats',vResultats],['his','🕘','Historial',vHist],['premis','🏅','Premis',vPremis],['dinar','🍽','Dinar',vDinar],['adm','⚙️','Admin',vAdmin]];
+const TABS=[['cls','🏆','Classif.',vClassif],['meus','🎾','Els meus',vMeus],['res','📋','Resultats',vResultats],['his','🕘','Historial',vHist],['premis','🏅','Premis',vPremis],['adm','⚙️','Admin',vAdmin]];
 function resubscribe(){if(!fdb||!S)return;const k=S.year+'_'+MONTHS.indexOf(cur().name);
   if(k!==keyR){keyR=k;if(unsubR)unsubR();RES={};
-    unsubR=fs.onSnapshot(fs.query(fs.collection(fdb,'results'),fs.where('k','==',k)),snap=>{snap.docChanges().forEach(c=>{RES[c.doc.id]=c.doc.data();});overlay();render_();});}
-  if(S.year!==yearD){yearD=S.year;if(unsubD)unsubD();DOCS={};
-    unsubD=fs.onSnapshot(fs.query(fs.collection(fdb,'dinar'),fs.where('y','==',S.year)),snap=>{snap.docChanges().forEach(c=>{DOCS[c.doc.id]=c.doc.data();});render_();});}}
-function render_(){const mn=document.getElementById('main');if(!S)return;resubscribe();const TB=TABS.filter(t=>t[0]!=='dinar'||S.dinarOn);if(!TB.some(t=>t[0]===tab))tab='cls';mn.replaceChildren(TB.find(t=>t[0]===tab)[3]());
+    unsubR=fs.onSnapshot(fs.query(fs.collection(fdb,'results'),fs.where('k','==',k)),snap=>{snap.docChanges().forEach(c=>{RES[c.doc.id]=c.doc.data();});overlay();render_();});}}
+function render_(){const mn=document.getElementById('main');if(!S)return;resubscribe();const TB=TABS;if(!TB.some(t=>t[0]===tab))tab='cls';mn.replaceChildren(TB.find(t=>t[0]===tab)[3]());
   document.getElementById('nav').replaceChildren(...TB.map(t=>h('button',{class:tab===t[0]?'on':'',onclick:()=>{pendingMe='';if(t[0]==='meus')me='';tab=t[0];render_();scrollTo(0,0)}},h('b',{},t[1]),t[2])));
   document.getElementById('sub').textContent=' · '+(S.finished?'final '+S.year:cur().name+' '+S.year)+(fdb?'':' · mode prova');}
-function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;if(!S.dinar)S.dinar=defDinar();overlay();render_();return true;}}catch(e){}return false;}
+function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;overlay();render_();return true;}}catch(e){}return false;}
 async function init(){
   if(!fdb){try{const l=localStorage.getItem('rk_state');if(l)setState(l);}catch(e){}}
   if(!S&&SEED.length){S=newYear(SEED,2026);render_();}
