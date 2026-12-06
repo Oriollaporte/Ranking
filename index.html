@@ -269,10 +269,10 @@ async function startNewYear(){const last=S.months[S.months.length-1],A=awardInfo
   const old=S;S=newYear(list,y+1);S.adminPw=old.adminPw;S.archiveYears=[...(old.archiveYears||[]),y];
   if(!fdb)S.archive={...(old.archive||{}),[y]:arch};
   histYear=null;await save();render_();toast('Any '+(y+1)+' començat');}
+function downloadBackup(name){const blob=new Blob([JSON.stringify({backup:1,date:new Date().toISOString(),state:S})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);}
 function adminBackup(){const fi=h('input',{type:'file',accept:'.json,application/json'});
-  const down=()=>{const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const blob=new Blob([JSON.stringify({backup:1,date:d.toISOString(),state:S})],{type:'application/json'});
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ranquing-copia-'+ds+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);toast('Còpia descarregada');};
+  const down=()=>{{const d=new Date();downloadBackup('ranquing-manual-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json');}toast('Còpia descarregada');};
   const rest=()=>{const file=fi.files[0];if(!file)return toast('Tria el fitxer de la còpia');const r=new FileReader();r.onload=e=>{let o;try{o=JSON.parse(e.target.result);}catch(x){return toast('El fitxer no és vàlid');}
     const st=o&&o.backup===1?o.state:null;if(!st||!st.v||!st.players||!st.months)return toast('No és una còpia d\'aquesta aplicació');
     ask('Es restaurarà la còpia del '+String(o.date||'').slice(0,10)+' ('+Object.keys(st.players).length+' jugadors, '+st.months.length+' mesos). Les dades actuals es perdran.','Restaura',async()=>{S=st;await save();render_();toast('Còpia restaurada');});};r.readAsText(file);};
@@ -296,7 +296,7 @@ function vAdmin(){const f=h('div');
   const mo=cur();
   f.append(h('div',{class:'card'},h('h2',{},'Tancament de mes'),
     S.finished?[h('p',{},'Campionat acabat. Guanyador: '+S.champion),h('button',{class:'btn',onclick:()=>ask('Començar l\'any '+(S.year+1)+'? L\'any '+S.year+' queda arxivat (es pot consultar a l\'Historial). El gener comença amb l\'ordre final de desembre i els punts inicials; els jugadors de baixa no hi passen.','Comença l\'any nou',startNewYear)},'Comença l\'any '+(S.year+1))]:[h('p',{},mo.name+': '+mo.pairs.filter(p=>p.st!=='pend').length+'/'+mo.pairs.length+' partits amb resultat. Els pendents compten 0 punts.'),
-      h('button',{class:'btn',onclick:()=>ask('Tancar '+mo.name+'? Se sumaran els punts, es recalcularà la classificació i es generaran els rivals del mes següent'+(mo.name==='Juny'?' (Setembre; juliol i agost no es juga)':'')+'.','Tanca el mes',async()=>{closeMonth();await save();render_();toast('Mes tancat')})},'Tanca '+mo.name)]));
+      h('button',{class:'btn',onclick:()=>ask('Tancar '+mo.name+'? Se sumaran els punts, es recalcularà la classificació i es generaran els rivals del mes següent'+(mo.name==='Juny'?' (Setembre; juliol i agost no es juga)':'')+'.','Tanca el mes',async()=>{const yr=S.year,mn=mo.name;closeMonth();try{const k=MONTHS.indexOf(mn);downloadBackup('ranquing-tancament-'+yr+'-'+String((k<0?0:k)+(k>=6?3:1)+(k>=6?0:0)).padStart(2,'0')+'-'+mn.toLowerCase()+'.json');}catch(e){}await save();render_();toast('Mes tancat. S\'ha descarregat una còpia')})},'Tanca '+mo.name)]));
   f.append(adminAdj());
   f.append(adminPlayers());
   f.append(adminBackup());
