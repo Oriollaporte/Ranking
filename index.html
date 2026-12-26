@@ -478,7 +478,7 @@ function adminBackup(){const fi=h('input',{type:'file',accept:'.json,application
   const down=()=>{{const d=new Date();downloadBackup('ranquing-manual-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json');}toast('Còpia descarregada');};
   const rest=()=>{const file=fi.files[0];if(!file)return toast('Tria el fitxer de la còpia');const r=new FileReader();r.onload=e=>{let o;try{o=JSON.parse(e.target.result);}catch(x){return toast('El fitxer no és vàlid');}
     const st=o&&o.backup===1?o.state:null;if(!st||!st.v||!st.players||!st.months)return toast('No és una còpia d\'aquesta aplicació');
-    ask('Es restaurarà la còpia del '+String(o.date||'').slice(0,10)+' ('+Object.keys(st.players).length+' jugadors, '+st.months.length+' mesos). Les dades actuals es perdran.','Restaura',async()=>{S=st;await save();render_();toast('Còpia restaurada');});};r.readAsText(file);};
+    ask('Es restaurarà la còpia del '+String(o.date||'').slice(0,10)+' ('+Object.keys(st.players).length+' jugadors, '+st.months.length+' mesos). Les dades actuals es perdran.','Restaura',async()=>{const pw=S.adminPw;S=st;if(!S.adminPw)S.adminPw=pw;await save();render_();toast('Còpia restaurada');});};r.readAsText(file);};
   return h('div',{class:'card'},h('h2',{},'💾 Còpia de seguretat'),h('p',{class:'mut'},'Descarrega totes les dades en un fitxer. Fes-ho abans de tancar cada mes. Es guarda al teu aparell.'),
     h('button',{class:'btn',onclick:down},'Descarrega la còpia'),
     h('div',{class:'mut',style:'margin-top:10px'},'Restaurar des d\'una còpia (sobreescriu les dades actuals):'),fi,
@@ -560,7 +560,7 @@ function render_(){const mn=document.getElementById('main');if(!S)return;if(!meT
   nav.replaceChildren(...TB.map(t=>h('button',{class:tab===t[0]?'on':'',onclick:()=>{pendingMe='';if((t[0]==='meus'||t[0]==='dmeus')&&isAdmin)me='';tab=t[0];render_();scrollTo(0,0)}},h('b',{},t[1]),t[2])));
   sw.hidden=modes.length<2;sw.textContent='↔ '+(mode==='dob'?'Individual':'Dobles');sw.onclick=()=>{mode=mode==='dob'?'ind':'dob';tab='';render_();scrollTo(0,0)};
   sub.textContent=mode==='dob'?' · Dobles '+S.dob.year:' · '+(S.finished?'final '+S.year:cur().name+' '+S.year)+(fdb?'':' · mode prova');}
-function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;if(!S.dob)S.dob=mkDob(S.year,S.players);overlay();render_();return true;}}catch(e){}return false;}
+function setState(raw){try{const o=typeof raw==='string'?JSON.parse(raw):raw;if(o&&o.v){S=o;if(!S.dob)S.dob=mkDob(S.year,S.players);overlay();render_();return true;}}catch(e){try{console.error(e);document.getElementById('main').textContent='Error en carregar les dades: '+(e&&e.message||e)+(e&&e.stack?' · '+String(e.stack).split('\n').slice(0,3).join(' | '):'');}catch(_){}}return false;}
 async function init(){
   if(!fdb){try{const l=localStorage.getItem('rk_state');if(l)setState(l);}catch(e){}}
   if(!S&&SEED.length){S=newYear(SEED,2026);render_();}
