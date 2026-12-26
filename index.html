@@ -349,7 +349,7 @@ function picker(names,ph,onPick){const box=h('div');box.value='';const inp=h('in
     ms.forEach(n=>list.append(h('div',{class:'match',style:'cursor:pointer',onclick:()=>{box.value=n;inp.value=n;list.replaceChildren();if(onPick)onPick(n)}},h('b',{},n))));};
   inp.addEventListener('input',()=>{box.value='';draw()});box.append(inp,list);return box;}
 function enterAs(n){adminHold=true;isAdmin=false;gateAdmin=false;pendingMe='';me=n;mode='';tab='';render_();scrollTo(0,0);}
-function returnAdmin(){adminHold=false;isAdmin=true;me='';mode='';tab='';pendingMe='';render_();scrollTo(0,0);}
+function returnAdmin(){adminHold=false;isAdmin=true;me='';mode='ind';tab='adm';pendingMe='';render_();scrollTo(0,0);}
 function chooseMe(n){if(isAdmin){enterAs(n);return;}pendingMe=n;render_();}
 function verifyCard(){const n=pendingMe,p=S.players[n],inp=dateInput('');
   return h('div',{class:'card'},h('h2',{},n),
