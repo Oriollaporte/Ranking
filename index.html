@@ -292,7 +292,7 @@ function vDobles(sub){dsub=sub;const D=S.dob,f=h('div');
     if(!me&&pendingMe)f.append(verifyCard());
     else if(!me)f.append(h('div',{class:'card'},h('h2',{},isAdmin?'Tria un jugador':'Qui ets?'),isAdmin?h('p',{class:'mut'},'Com a administrador veus tots els partits a Jornades; aquí pots veure els d\'un jugador concret.'):null,selectMe()));
     else{const p=dOf(me);
-      f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),h('button',{class:'btn sec sm',onclick:()=>{if(adminHold)return returnAdmin();me='';if(!isAdmin)mode='';rememberMe('');render_()}},adminHold?'Torna a admin':'No sóc jo / canvia'))));
+      f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),(adminHold?h('button',{class:'btn sec sm',onclick:returnAdmin},'Torna a admin'):null))));
       if(!p)f.append(h('div',{class:'card'},h('p',{},'No tens parella de dobles assignada.')));
       else{const ms=D.matches.filter(m=>m.p===p.id||m.q===p.id).sort((a,b)=>a.j-b.j),pos=dStand().findIndex(t=>t.id===p.id)+1;
         f.append(h('div',{class:'card'},h('div',{class:'mut'},'La meva parella'),h('div',{class:'big'},dName(p.id)),h('div',{class:'mut'},'Posició '+pos+' de '+D.pairs.length)));
@@ -352,7 +352,7 @@ function vMeus(){const mo=cur(),f=h('div');
   if(!me&&pendingMe){f.append(verifyCard());return f;}
   if(!me){f.append(h('div',{class:'card'},h('h2',{},'Qui ets?'),selectMe()));return f;}
   const inMonth=mo.start.some(x=>x.n===me);
-  f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),h('button',{class:'btn sec sm',onclick:()=>{if(adminHold)return returnAdmin();me='';rememberMe('');render_()}},adminHold?'Torna a admin':'No sóc jo / canvia')),
+  f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),(adminHold?h('button',{class:'btn sec sm',onclick:returnAdmin},'Torna a admin'):null)),
      h('div',{class:'mut'},inMonth?('Posició actual: '+(live(mo).findIndex(x=>x.n===me)+1)+' · '+(live(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
   const ms=mo.pairs.filter(p=>p.a===me||p.b===me);
   f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?ms.map(m=>matchRow(m,me)):h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
@@ -567,7 +567,6 @@ function vEntry(){const f=h('div'),np=S.dob?S.dob.pairs.length:0;
   f.append(h('h2',{style:'margin:6px 2px 12px'},isAdmin?'Administració':'Hola, '+me),
     h('button',{class:'ent',onclick:()=>{mode='ind';tab='';render_();scrollTo(0,0)}},h('b',{},'🎾 Rànquing individual'),h('span',{},'Classificació, rivals del mes i resultats')),
     h('button',{class:'ent',onclick:()=>{mode='dob';tab='';render_();scrollTo(0,0)}},h('b',{},'👥 Dobles'),h('span',{},'Lligueta, jornades i eliminatòries')));
-  if(me&&!isAdmin&&!adminHold)f.append(h('p',{style:'text-align:center'},h('button',{class:'btn sec sm',onclick:()=>{me='';mode='';rememberMe('');render_()}},'No sóc '+me)));
   if(isAdmin)f.append(h('div',{class:'card'},h('h3',{},'Entra com a jugador'),h('p',{class:'mut'},'Per veure l\'app tal com la veu un jugador i ajudar-lo si té problemes.'),selectMe()));
   if(isAdmin)f.append(h('p',{style:'text-align:center'},h('button',{class:'btn sec sm',onclick:()=>{isAdmin=false;mode='';gateAdmin=false;render_()}},'Surt de l\'administració')));
   return f;}
