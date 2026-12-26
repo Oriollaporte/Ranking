@@ -539,8 +539,7 @@ function modesFor(){if(isAdmin)return['ind','dob'];const p=me&&S.players[me];if(
 function vGate(){const f=h('div');
   if(gateAdmin){f.append(vAdmin(),h('button',{class:'btn sec',onclick:()=>{gateAdmin=false;render_()}},'← Tornar'));return f;}
   if(pendingMe){f.append(verifyCard());return f;}
-  f.append(h('div',{class:'card'},h('h2',{},'Benvingut'),h('p',{class:'mut'},'Escriu el teu nom i després la teva data de naixement per entrar.'),selectMe()),
-    h('p',{style:'text-align:center'},h('button',{class:'btn sec sm',onclick:()=>{gateAdmin=true;render_()}},'Sóc l\'administrador')));return f;}
+  f.append(h('div',{class:'card'},h('h2',{},'Benvingut'),h('p',{class:'mut'},'Escriu el teu nom i després la teva data de naixement per entrar.'),selectMe()),);return f;}
 function vEntry(){const f=h('div'),np=S.dob?S.dob.pairs.length:0;
   f.append(h('h2',{style:'margin:6px 2px 12px'},isAdmin?'Administració':'Hola, '+me),
     h('button',{class:'ent',onclick:()=>{mode='ind';tab='';render_();scrollTo(0,0)}},h('b',{},'🎾 Rànquing individual'),h('span',{},'Classificació, rivals del mes i resultats')),
