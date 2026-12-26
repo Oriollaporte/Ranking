@@ -538,7 +538,7 @@ function vAdmin(){const f=h('div');
   const fi=h('input',{type:'file',accept:'.xlsx,.xls,.xlsm,.csv'});
   f.append(h('div',{class:'card'},h('h2',{},'Carrega la llista inicial (Excel)'),h('p',{class:'mut'},'Columnes: nom, posició, data de naixement, Individual (sí/no), Dobles (sí/no) i Parella (el mateix número als dos jugadors de cada parella). Si no hi ha columna Individual, tothom juga l\'individual. Reinicia el campionat: assigna els punts inicials (5 als 5 primers, 4 als 5 següents… mínim 1) i genera els rivals de gener.'),fi,
     h('button',{class:'btn sec',onclick:()=>loadXlsx(fi)},'Carrega i reinicia')));
-  f.append(h('div',{class:'card admnav'},h('button',{class:'btn sec',onclick:()=>{pickPl=true;render_();scrollTo(0,0)}},'👤 Entra com a jugador'),h('button',{class:'btn sec',onclick:()=>{isAdmin=false;mode='';render_()}},'Surt de l\'administració')));return f;}
+  f.append(h('div',{class:'card admnav'},h('button',{class:'btn sec',onclick:()=>{pickPl=true;render_();scrollTo(0,0)}},'👤 Entra com a jugador'),h('button',{class:'btn sec',onclick:()=>{isAdmin=false;adminHold=false;gateAdmin=false;me='';pendingMe='';mode='';rememberMe('');render_();scrollTo(0,0)}},'Surt de l\'administració')));return f;}
 async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('rk|'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 function loadXlsx(fi){const file=fi.files[0];if(!file)return toast('Tria un fitxer');const r=new FileReader();r.onload=e=>{try{
   const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,cellDates:true});
