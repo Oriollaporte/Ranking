@@ -348,8 +348,10 @@ function picker(names,ph,onPick){const box=h('div');box.value='';const inp=h('in
     if(!ms.length){list.append(h('p',{class:'mut'},'Cap coincidència'));return;}
     ms.forEach(n=>list.append(h('div',{class:'match',style:'cursor:pointer',onclick:()=>{box.value=n;inp.value=n;list.replaceChildren();if(onPick)onPick(n)}},h('b',{},n))));};
   inp.addEventListener('input',()=>{box.value='';draw()});box.append(inp,list);return box;}
-function enterAs(n){adminHold=true;isAdmin=false;gateAdmin=false;pendingMe='';me=n;mode='';tab='';render_();scrollTo(0,0);}
-function returnAdmin(){adminHold=false;isAdmin=true;me='';mode='ind';tab='adm';pendingMe='';render_();scrollTo(0,0);}
+let pickPl=false;
+function vPick(){return h('div',{},h('div',{class:'card'},h('h2',{},'Entra com a jugador'),h('p',{class:'mut'},'Veuràs l\'app tal com la veu el jugador que triïs.'),selectMe()),h('p',{style:'text-align:center'},h('button',{class:'btn sec sm',onclick:()=>{pickPl=false;mode='ind';tab='adm';render_();scrollTo(0,0)}},'← Torna a l\'administració')));}
+function enterAs(n){pickPl=false;adminHold=true;isAdmin=false;gateAdmin=false;pendingMe='';me=n;mode='';tab='';render_();scrollTo(0,0);}
+function returnAdmin(){pickPl=false;adminHold=false;isAdmin=true;me='';mode='ind';tab='adm';pendingMe='';render_();scrollTo(0,0);}
 function chooseMe(n){if(isAdmin){enterAs(n);return;}pendingMe=n;render_();}
 function verifyCard(){const n=pendingMe,p=S.players[n],inp=dateInput('');
   return h('div',{class:'card'},h('h2',{},n),
@@ -497,7 +499,7 @@ function vAdmin(){const f=h('div');
     f.append(h('div',{class:'card'},h('h2',{},'Administrador'),inp,h('button',{class:'btn',onclick:async()=>{const v=inp.value;if(!v)return;
       if(!S.adminPw){S.adminPw=await hash(v);await save();isAdmin=true;mode='ind';tab='adm';toast('Contrasenya creada');}else if(await hash(v)===S.adminPw){isAdmin=true;mode='ind';tab='adm';}else return toast('Contrasenya incorrecta');render_();}},'Entra')));return f;}
   const mo=cur();
-  f.append(h('div',{class:'admnav'},h('button',{class:'btn sm sec',onclick:()=>{mode='';render_();scrollTo(0,0)}},'👤 Entra com a jugador / menú')));
+  f.append(h('div',{class:'admnav'},h('button',{class:'btn sm sec',onclick:()=>{pickPl=true;render_();scrollTo(0,0)}},'👤 Entra com a jugador')));
   const doAsk=()=>ask('Tancar '+mo.name+'? Se sumaran els punts, es recalcularà la classificació i es generaran els rivals del mes següent'+(mo.name==='Juny'?' (Setembre; juliol i agost no es juga)':'')+'.','Tanca el mes',async()=>{const yr=S.year,mn=mo.name;closeMonth();try{const k=MONTHS.indexOf(mn);downloadBackup('ranquing-tancament-'+yr+'-'+String((k<0?0:k)+(k>=6?3:1)+(k>=6?0:0)).padStart(2,'0')+'-'+mn.toLowerCase()+'.json');}catch(e){}await save();render_();toast('Mes tancat. S\'ha descarregat una còpia')});
   f.append(h('div',{class:'card'},h('h2',{},'Tancament de mes'),
     S.finished?[h('p',{},'Campionat acabat. Guanyador: '+S.champion),h('button',{class:'btn',onclick:()=>ask('Començar l\'any '+(S.year+1)+'? L\'any '+S.year+' queda arxivat (es pot consultar a l\'Historial). El gener comença amb l\'ordre final de desembre i els punts inicials; els jugadors de baixa no hi passen.','Comença l\'any nou',startNewYear)},'Comença l\'any '+(S.year+1))]:[h('p',{},mo.name+': '+mo.pairs.filter(p=>p.st!=='pend').length+'/'+mo.pairs.length+' partits amb resultat. Els pendents compten 0 punts. A l\'últim de la classificació d\'inici de mes se li sumen 3 punts en tancar.'),
@@ -554,6 +556,7 @@ function render_(){const mn=document.getElementById('main');if(!S)return;if(!meT
   const sw=document.getElementById('swb'),nav=document.getElementById('nav'),sub=document.getElementById('sub');
   const ab=document.getElementById('adb'),ban=document.getElementById('ban');ab.hidden=isAdmin||adminHold;ban.hidden=!adminHold;if(adminHold)ban.replaceChildren(h('span',{},'Estàs veient com a ',h('b',{},me)),h('button',{onclick:returnAdmin},'Torna a admin'));ab.onclick=()=>{gateAdmin=true;render_();scrollTo(0,0)};if(isAdmin)gateAdmin=false;
   if((!me&&!isAdmin)||gateAdmin){if(!me)mode='';mn.replaceChildren(vGate());nav.replaceChildren();sw.hidden=true;sub.textContent='';return;}
+  if(isAdmin&&pickPl){mn.replaceChildren(vPick());nav.replaceChildren();sw.hidden=true;sub.textContent='';return;}
   if(!mode){mn.replaceChildren(vEntry());nav.replaceChildren();sw.hidden=true;sub.textContent='';return;}
   const TB=(mode==='dob'?TABS_D:TABS).filter(t=>t[0]!=='adm'||isAdmin);if(!TB.some(t=>t[0]===tab))tab=TB[0][0];
   mn.replaceChildren(TB.find(t=>t[0]===tab)[3]());
