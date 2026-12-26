@@ -13,7 +13,7 @@
 :root{--bg:#f4f6f1;--card:#fff;--ink:#1d2b22;--mut:#6b7a70;--acc:#2f6b3f;--acc2:#d8e8d0;--warn:#b4531a;--line:#e1e6dc}
 *{box-sizing:border-box}body{margin:0;font:16px/1.4 system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
 header{background:var(--acc);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
-header{display:flex;align-items:center;gap:8px}header h1{margin:0;font-size:18px;flex:1}.swb{background:#ffffff26;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:6px 10px;font-size:13px}.swb[hidden]{display:none}.admnav{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}.admnav .btn{flex:1;min-width:150px}.ban{background:#f6d58a;color:#4a3500;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.ban[hidden]{display:none}.ban button{background:#4a3500;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}.ent{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}.ent b{font-size:19px;display:block}.ent span{color:var(--mut);font-size:14px}nav:empty{display:none}header small{opacity:.85}
+header{display:flex;align-items:center;gap:8px}header h1{margin:0;font-size:18px;flex:1}.swb{background:#ffffff26;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:6px 10px;font-size:13px}.swb[hidden]{display:none}summary.jlate{background:#fde8e0;color:#8a2a0b;border-radius:8px;padding:6px 8px;font-weight:600}.warn{background:#fde8e0;color:#8a2a0b;border:1px solid #f0b7a1;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:14px}.admnav{display:flex;gap:8px;flex-wrap:wrap;margin-top:28px}.admnav .btn{flex:1;min-width:150px}.ban{background:#f6d58a;color:#4a3500;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}.ban[hidden]{display:none}.ban button{background:#4a3500;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:13px}.ent{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}.ent b{font-size:19px;display:block}.ent span{color:var(--mut);font-size:14px}nav:empty{display:none}header small{opacity:.85}
 main{padding:12px;max-width:640px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
 h2{font-size:17px;margin:4px 0 8px}h3{font-size:15px;margin:10px 0 6px}
@@ -191,7 +191,27 @@ async function saveResultD(m){
   if(fdb){const o={k:S.dob.year+'_100',st:m.st,ga:m.ga??null,gb:m.gb??null,absent:m.absent??null,by:m.by||'',t:Date.now()};RES[dKey(m)]=o;
     try{await fs.setDoc(fs.doc(fdb,'results',dKey(m)),o)}catch(e){toast("No s'ha pogut desar el resultat")}}
   else await save();}
-function dMatchRow(m,my){const D=S.dob,jn=D.jn.find(x=>x.n===m.j)||{},late=m.st==='pend'&&jn.due&&jn.due<todayISO();
+const D_GRACE=7;
+const dDays=iso=>Math.floor((Date.parse(todayISO())-Date.parse(iso))/864e5);
+function dLate(m){const jn=S.dob.jn.find(x=>x.n===m.j);return m.st==='pend'&&!!jn&&!!jn.due&&dDays(jn.due)>D_GRACE;}
+const nrm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function dLateCard(){const D=S.dob;if(!D||!D.gen)return null;const card=h('div',{class:'card'}),box=h('div');let q='';
+  const inp=h('input',{placeholder:'Filtra per jugador o parella…',autocomplete:'off'});
+  const label=m=>dName(m.p)+'  vs  '+dName(m.q),jd=m=>(D.jn.find(x=>x.n===m.j)||{}).due;
+  const draw=()=>{box.replaceChildren();const all=D.matches.filter(dLate).sort((a,b)=>a.j-b.j||a.id-b.id);
+    const L=q?all.filter(m=>nrm(label(m)).includes(nrm(q))):all;
+    const nj=new Set(all.map(m=>m.j)).size;
+    box.append(h('p',{class:all.length?'':'mut',style:all.length?'font-weight:700;color:#8a2a0b':''},all.length?('⚠ '+nj+(nj===1?' jornada endarrerida':' jornades endarrerides')+' · '+all.length+(all.length===1?' partit pendent':' partits pendents')):'✅ No hi ha cap partit de dobles endarrerit.'));
+    if(all.length){
+      box.append(inp);
+      if(!L.length)box.append(h('p',{class:'mut'},'Cap coincidència.'));
+      L.forEach(m=>box.append(h('div',{class:'match'},h('div',{},h('b',{},'Jornada '+m.j+' · fa '+dDays(jd(m))+' dies'),h('div',{class:'mut'},label(m)),h('div',{class:'mut'},'límit '+fmtD(jd(m)))),h('button',{class:'btn sm sec',onclick:()=>editMatchD(m)},'✎'))));
+      const txt=()=>'⚠ Partits de dobles pendents (a '+fmtD(todayISO())+'):\n'+[...new Set(L.map(m=>m.j))].map(j=>'\nJornada '+j+' (límit '+fmtD(jd(L.find(m=>m.j===j)))+'):\n'+L.filter(m=>m.j===j).map(m=>'- '+label(m)).join('\n')).join('\n');
+      box.append(h('button',{class:'btn sec',style:'margin-top:8px',onclick:async()=>{const s=txt();try{await navigator.clipboard.writeText(s);toast('Llista copiada');}catch(e){const ta=h('textarea',{style:'width:100%;height:160px'});ta.value=s;const mm=modal([h('h3',{},'Copia aquest text'),ta,h('button',{class:'btn sec',onclick:()=>mm.remove()},'Tanca')]);ta.select();}}},'📋 Copia la llista'+(q?' (filtrada)':'')));}
+  };
+  inp.addEventListener('input',()=>{q=inp.value.trim();const pos=inp.selectionStart;draw();const i2=box.querySelector('input');if(i2){i2.value=q;i2.focus();}});
+  card.append(h('h2',{},'Partits de dobles endarrerits'),h('p',{class:'mut'},'Es compten com a endarrerits quan han passat més de '+D_GRACE+' dies de la data recomanada de la jornada.'),box);draw();return card;}
+function dMatchRow(m,my){const D=S.dob,jn=D.jn.find(x=>x.n===m.j)||{},late=dLate(m);
   const other=my?(m.p===my?m.q:m.p):null,canEdit=isAdmin||(!D.closed&&(dMine(m.p)||dMine(m.q)));
   const[x,y]=dPts(m),mine=my?(m.p===my?x:y):null;
   const t=m.st==='played'?(m.ga+'-'+m.gb+(my?' · '+mine+' pts':'')):m.st==='wo'?('W.O. de '+dName(m.absent)+(my?' · '+mine+' pts':'')):m.st==='rain'?'Suspès per meteorologia · 2 pts cadascú':m.st==='noagree'?'Sense acord · 0 pts':('recomanat abans del '+fmtD(jn.due));
@@ -276,16 +296,17 @@ function vDobles(sub){dsub=sub;const D=S.dob,f=h('div');
       if(!p)f.append(h('div',{class:'card'},h('p',{},'No tens parella de dobles assignada.')));
       else{const ms=D.matches.filter(m=>m.p===p.id||m.q===p.id).sort((a,b)=>a.j-b.j),pos=dStand().findIndex(t=>t.id===p.id)+1;
         f.append(h('div',{class:'card'},h('div',{class:'mut'},'La meva parella'),h('div',{class:'big'},dName(p.id)),h('div',{class:'mut'},'Posició '+pos+' de '+D.pairs.length)));
+        const lm=ms.filter(dLate);if(lm.length)f.append(h('div',{class:'warn'},'⚠ Tens '+lm.length+(lm.length===1?' partit de dobles endarrerit':' partits de dobles endarrerits')+': contra '+lm.map(m=>dName(m.p===p.id?m.q:m.p)+' (jornada '+m.j+')').join(', ')+'.'));
         f.append(h('div',{class:'card'},h('h2',{},'Els meus partits'),ms.length?ms.map(m=>dMatchRow(m,p.id)):h('p',{},'Sense calendari encara.'),
           h('p',{class:'mut'},'Les dates són recomanades per acabar: pots jugar quan vulgueu, abans o després, fins a l\'1 de novembre. Toca ✎ per posar el resultat; el pot posar qualsevol dels quatre jugadors.')));}}}
   if(dsub==='quad')f.append(vQuadre());
   if(dsub==='jor'){
     if(!D.gen)f.append(h('div',{class:'card'},h('p',{},'El calendari encara no s\'ha generat.')));
     else{const today=todayISO();let opened=false;
-      D.jn.forEach(j=>{const ms=D.matches.filter(m=>m.j===j.n),dn=ms.filter(m=>m.st!=='pend').length,late=ms.some(m=>m.st==='pend')&&j.due<today;
+      D.jn.forEach(j=>{const ms=D.matches.filter(m=>m.j===j.n),dn=ms.filter(m=>m.st!=='pend').length,nl=ms.filter(dLate).length,late=nl>0;
         const bye=D.pairs.filter(p=>!ms.some(m=>m.p===p.id||m.q===p.id));
         const open=!opened&&dn<ms.length;if(open)opened=true;
-        f.append(h('details',{class:'card',...(open?{open:''}:{})},h('summary',{},h('b',{},'Jornada '+j.n),' · abans del '+fmtD(j.due)+' · '+dn+'/'+ms.length+(late?' ⚠ endarrerida':'')),
+        f.append(h('details',{class:'card',...(open?{open:''}:{})},h('summary',{class:late?'jlate':''},h('b',{},'Jornada '+j.n),' · abans del '+fmtD(j.due)+' · '+dn+'/'+ms.length+(late?' · ⚠ Falten '+nl+(nl===1?' partit':' partits'):'')),
           ms.map(m=>dMatchRow(m,null)),bye.length?h('p',{class:'mut'},'Descansa: '+bye.map(p=>dName(p.id)).join(', ')):null));});}}
   return f;}
 function dPairModal(id){const ms=S.dob.matches.filter(m=>m.p===id||m.q===id).sort((a,b)=>a.j-b.j);const mm=modal([h('h2',{},dName(id)),ms.length?ms.map(m=>dMatchRow(m,id)):h('p',{},'Sense calendari encara.'),h('button',{class:'btn sec',onclick:()=>mm.remove()},'Tanca')].flat());}
@@ -507,6 +528,7 @@ function vAdmin(){const f=h('div');
   f.append(adminAdj());
   f.append(adminPlayers());
   f.append(adminDobles());
+  {const lc=dLateCard();if(lc)f.append(lc);}
   f.append(adminBackup());
   const fi=h('input',{type:'file',accept:'.xlsx,.xls,.xlsm,.csv'});
   f.append(h('div',{class:'card'},h('h2',{},'Carrega la llista inicial (Excel)'),h('p',{class:'mut'},'Columnes: nom, posició, data de naixement, Individual (sí/no), Dobles (sí/no) i Parella (el mateix número als dos jugadors de cada parella). Si no hi ha columna Individual, tothom juga l\'individual. Reinicia el campionat: assigna els punts inicials (5 als 5 primers, 4 als 5 següents… mínim 1) i genera els rivals de gener.'),fi,
