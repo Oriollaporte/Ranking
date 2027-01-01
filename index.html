@@ -554,7 +554,7 @@ function loadXlsx(fi){const file=fi.files[0];if(!file)return toast('Tria un fitx
   const dupN=list.map(x=>x[0]).filter((n,i,a)=>a.indexOf(n)!==i);if(dupN.length)return toast('Noms repetits a l\'Excel: '+[...new Set(dupN)].join(', '));
   const nInd=list.filter(x=>x[2]===1).length,nDob=list.filter(x=>x[3]===1).length;
   if(nInd<10)return toast('Calen almenys 10 jugadors a l\'individual');
-  ask('Es carregaran '+list.length+' jugadors ('+nInd+' individual, '+nDob+' dobles) i es reiniciarà el campionat (es perden els resultats actuals).','Carrega',async()=>{const pw=S.adminPw;S=newYear(list,S.year+1);S.adminPw=pw;await save();render_();toast('Llista carregada')});
+  ask('Es carregaran '+list.length+' jugadors ('+nInd+' individual, '+nDob+' dobles) i es reiniciarà el campionat (es perden els resultats actuals).','Carrega',async()=>{const pw=S.adminPw;const now=new Date();S=newYear(list,now.getFullYear()+(now.getMonth()>=10?1:0));S.adminPw=pw;await save();render_();toast('Llista carregada')});
   }catch(err){toast('Error llegint el fitxer')}};r.readAsArrayBuffer(file);}
 /* ===== Navegació ===== */
 const TABS=[['cls','🏆','Classif.',vClassif],['meus','🎾','Els meus',vMeus],['res','📋','Resultats',vResultats],['his','🕘','Historial',vHist],['premis','🏅','Premis',vPremis],['adm','⚙️','Admin',vAdmin]];
