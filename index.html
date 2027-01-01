@@ -88,6 +88,8 @@ function sortStand(arr){return arr.sort((a,b)=>b.pts-a.pts||(a.nou||0)-(b.nou||0
 function live(mo){if(S.months[0]===mo&&mo.pairs.every(p=>p.st==='pend')&&!(mo.adj||[]).length)return mo.start.map(x=>({n:x.n,base:x.pts,mes:0,reg:0,pts:x.pts})); // gener sense cap resultat: es manté l'ordre de l'any anterior
   const mp=monthPts(mo),ad={};(mo.adj||[]).forEach(a=>{ad[a.n]=(ad[a.n]||0)+a.pts;});
   return sortStand(mo.start.map(x=>{const g=mp[x.n]||0,r=ad[x.n]||0;return{n:x.n,base:x.pts,mes:g+r,reg:r,pts:x.pts+g+r,nou:x.nou||0};}));}
+// classificació oficial: fixa durant el mes, només canvia en tancar-lo
+function standing(mo){return mo.status==='closed'?mo.end:mo.start.map(x=>({n:x.n,pts:x.pts}));}
 function cur(){return S.months[S.months.length-1];}
 function closeMonth(){const mo=cur();mo.pairs.forEach(p=>{if(p.st==='pend'){p.st='noagree';p.auto=true;}});
   mo.adj=mo.adj||[];const lastN=mo.start.length?mo.start[mo.start.length-1].n:null;if(lastN&&!mo.adj.some(a=>a.comp))mo.adj.push({id:'comp'+Date.now().toString(36),n:lastN,pts:3,reason:'Compensació: l\'últim de la classificació juga un partit menys',t:Date.now(),comp:true});
@@ -341,19 +343,19 @@ function adminDobles(){const D=S.dob,f=h('div',{class:'card'});
     const mm=modal(box);rd();}
   dRefresh=draw;draw();return f;}
 /* ===== Vistes ===== */
-function vClassif(){const mo=cur(),L=live(mo),f=h('div');
+function vClassif(){const mo=cur(),L=standing(mo),f=h('div');
   f.append(h('div',{class:'card'},h('div',{class:'mut'},S.finished?'Campionat '+S.year+' acabat':'Mes en curs'),h('div',{class:'big'},S.finished?(isAdmin?'🏆 '+(awardInfo().done?awardInfo().rows[0].n:S.champion):'🎾 Temporada acabada'):mo.name+' '+S.year),
     S.finished?h('div',{class:'mut'},isAdmin?'Guanyador final (suma de posicions, pestanya Premis)':'Podeu consultar els mesos a l\'Historial'):h('div',{class:'mut'},'Partits jugats: '+mo.pairs.filter(p=>p.st!=='pend').length+' de '+mo.pairs.length+' · Cal jugar abans de l\'últim dia del mes')));
-  const show=S.finished?S.months[S.months.length-1].end.map(x=>({...x,base:x.pts-x.mes})):L;
-  f.append(h('div',{class:'card'},h('h2',{},'Classificació'+(S.finished?' final':' provisional')),
-    table(show.map((x,i)=>({...x,i,cls:x.n===me?'me':''})),[{t:'#',f:r=>r.i+1===1?'🥇':r.i+1===2?'🥈':r.i+1===3?'🥉':r.i+1},{t:'Jugador',f:r=>{const ad=(mo.adj||[]).filter(a=>a.n===r.n);return h('div',{},r.n,ad.length?h('div',{class:'mut'},'inclou regularització '+ad.map(a=>(a.pts>0?'+':'')+a.pts+' ('+a.reason+')').join('; ')):null);}},{t:'Punts',n:1,f:r=>h('b',{},r.pts)},{t:'Mes',n:1,f:r=>r.mes?(r.mes>0?'+':'')+r.mes:'·'}]),
-    h('p',{class:'mut'},'Punts inicials segons la classificació de l\'any anterior: 5 als 5 primers, 4 als 5 següents… 1 a la cua. Empat a punts: va per sobre el de més edat.')));return f;}
+  const show=L;
+  f.append(h('div',{class:'card'},h('h2',{},'Classificació'+(S.finished?' final':' a l\'inici de '+mo.name)),
+    table(show.map((x,i)=>({...x,i,cls:x.n===me?'me':''})),[{t:'#',f:r=>r.i+1===1?'🥇':r.i+1===2?'🥈':r.i+1===3?'🥉':r.i+1},{t:'Jugador',f:r=>{const ad=S.finished?(mo.adj||[]).filter(a=>a.n===r.n):[];return h('div',{},r.n,ad.length?h('div',{class:'mut'},'inclou regularització '+ad.map(a=>(a.pts>0?'+':'')+a.pts+' ('+a.reason+')').join('; ')):null);}},{t:'Punts',n:1,f:r=>h('b',{},r.pts)},...(S.finished?[{t:'Mes',n:1,f:r=>r.mes?(r.mes>0?'+':'')+r.mes:'·'}]:[])]),
+    h('p',{class:'mut'},'Punts inicials segons la classificació de l\'any anterior: 5 als 5 primers, 4 als 5 següents… 1 a la cua. Empat a punts: va per sobre el de més edat. Els punts del mes se sumen quan es tanca el mes.')));return f;}
 function vMeus(){const mo=cur(),f=h('div');
   if(!me&&pendingMe){f.append(verifyCard());return f;}
   if(!me){f.append(h('div',{class:'card'},h('h2',{},'Qui ets?'),selectMe()));return f;}
   const inMonth=mo.start.some(x=>x.n===me);
   f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),(adminHold?h('button',{class:'btn sec sm',onclick:returnAdmin},'Torna a admin'):null)),
-     h('div',{class:'mut'},inMonth?('Posició actual: '+(live(mo).findIndex(x=>x.n===me)+1)+' · '+(live(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
+     h('div',{class:'mut'},inMonth?('Posició actual: '+(standing(mo).findIndex(x=>x.n===me)+1)+' · '+(standing(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
   const ms=mo.pairs.filter(p=>p.a===me||p.b===me);
   f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?ms.map(m=>matchRow(m,me)):h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
     h('p',{class:'mut'},'Toca ✎ per introduir el resultat. Compta directament.')));return f;}
