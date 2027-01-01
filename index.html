@@ -359,9 +359,9 @@ function vMeus(){const mo=cur(),f=h('div');
     h('p',{class:'mut'},'Toca ✎ per introduir el resultat. Compta directament.')));return f;}
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function nameMatch(n,q){const ws=norm(n).split(/\s+/),qs=norm(q).trim().split(/\s+/).filter(Boolean);return qs.every(x=>ws.some(w=>w.startsWith(x)));}
-function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4),y=+s.slice(4);const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==6&&s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4);let y=+s.slice(4);if(s.length===6)y+=y<=new Date().getFullYear()%100?2000:1900;const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 function fmtD(iso){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
-function dateInput(iso){const i=h('input',{type:'text',inputmode:'numeric',placeholder:'dd/mm/aaaa',maxlength:'10',autocomplete:'off',value:fmtD(iso)});
+function dateInput(iso){const i=h('input',{type:'text',inputmode:'numeric',placeholder:'dd/mm/aa',maxlength:'10',autocomplete:'off',value:fmtD(iso)});
   i.addEventListener('input',()=>{const g=i.value.replace(/\D/g,'').slice(0,8);i.value=g.length>4?g.slice(0,2)+'/'+g.slice(2,4)+'/'+g.slice(4):g.length>2?g.slice(0,2)+'/'+g.slice(2):g;});
   i.iso=()=>parseD(i.value);return i;}
 function picker(names,ph,onPick){const box=h('div');box.value='';const inp=h('input',{placeholder:ph,autocomplete:'off'});const list=h('div');
@@ -419,7 +419,7 @@ function adminPlayers(){const detail=h('div');
   const pk=picker(allNames(),'Cerca un jugador (primeres lletres)…',n=>show(n));
   function show(n){detail.replaceChildren();const pa=S.pendingAlta.find(x=>x.name===n);
     if(pa){detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag pend'},'Alta programada (entra en tancar el mes)')),
-      h('div',{class:'mut'},'Data de naixement'),(()=>{const di=dateInput(pa.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');pa.birth=v;await save();toast('Data desada')});return di;})(),
+      h('div',{class:'mut'},'Data de naixement'),(()=>{const di=dateInput(pa.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aa)');pa.birth=v;await save();toast('Data desada')});return di;})(),
       h('div',{class:'row',style:'margin:8px 0'},h('span',{},'Dobles: '+(pa.dobles?'sí':'no')),h('button',{class:'btn sm sec',onclick:async()=>{pa.dobles=!pa.dobles;await save();show(n);toast(pa.dobles?'Juga dobles':'Ja no juga dobles')}},pa.dobles?'Treu de dobles':'Afegeix a dobles')),
       h('button',{class:'btn sec',onclick:async()=>{S.pendingAlta=S.pendingAlta.filter(x=>x.name!==n);await save();detail.replaceChildren();toast('Alta cancel·lada')}},'Cancel·la l\'alta')));return;}
     const p=S.players[n];if(!p)return;const pend=S.pendingBaixa.includes(n);
@@ -427,7 +427,7 @@ function adminPlayers(){const detail=h('div');
     const st=pend?['pend','Individual: baixa programada (efectiva en tancar el mes)']:p.active?['ok','Individual: sí']:['wo','Individual: no'];
     detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag '+st[0]},st[1])),
       h('div',{class:'mut'},'Data de naixement'+(!p.birth?' · SENSE DATA':cnt>1?' · repetida amb algú altre':'')),
-      (()=>{const di=dateInput(p.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');p.birth=v;await save();toast('Data desada');show(n)});return di;})(),
+      (()=>{const di=dateInput(p.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aa)');p.birth=v;await save();toast('Data desada');show(n)});return di;})(),
       h('div',{class:'row',style:'margin:8px 0'},h('span',{},'Dobles: '+(p.dobles?'sí':'no')),h('button',{class:'btn sm sec',onclick:async()=>{if(p.dobles&&S.dob&&dOf(n))return toast('Està en una parella: canvia-li primer el jugador a Dobles');p.dobles=!p.dobles;await save();show(n);drawDb();if(dRefresh)dRefresh();toast(p.dobles?'Juga dobles':'Ja no juga dobles')}},p.dobles?'Treu de dobles':'Afegeix a dobles')),
       p.active&&!pend?h('button',{class:'btn red',onclick:()=>ask('Baixa de '+n+': els seus partits i punts ja jugats es conserven; només desapareix de la classificació i dels rivals del mes següent (es farà en tancar el mes).','Dona de baixa',async()=>{S.pendingBaixa.push(n);await save();show(n);toast('Baixa programada')})},'Dona de baixa de l\'individual'):null,
       (!p.active&&!pend)?h('button',{class:'btn',onclick:()=>ask('Reactivar '+n+': entrarà a l\'última posició amb els punts de l\'últim, en tancar el mes.','Reactiva',async()=>{S.pendingAlta.push({name:n,birth:p.birth||''});await save();show(n);toast('Reactivació programada')})},'Reactiva a l\'individual'):null,
@@ -454,7 +454,7 @@ function adminPlayers(){const detail=h('div');
   drawDb();const addForm=h('details',{class:'sub',style:'margin-bottom:8px'},h('summary',{},'+ Nou jugador'),h('div',{style:'padding-top:8px'},
     addIn,h('div',{class:'mut'},'Data de naixement'),bIn,
     h('label',{style:'display:block;margin:8px 0'},cInd,' Juga l\'individual (rànquing)'),h('label',{style:'display:block;margin:8px 0'},cDob,' Juga dobles'),
-    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.iso())return toast('Cal nom i una data de naixement vàlida (dd/mm/aaaa)');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
+    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.iso())return toast('Cal nom i una data de naixement vàlida (dd/mm/aa)');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
       if(!cInd.checked&&!cDob.checked)return toast('Marca almenys una modalitat');
       if(cInd.checked){S.pendingAlta.push({name:n,birth:bIn.iso(),dobles:cDob.checked});await save();render_();toast('Alta programada: entra a l\'última posició de l\'individual en tancar el mes');}
       else{S.players[n]={birth:bIn.iso(),active:false,dobles:true,par:''};await save();render_();toast('Jugador afegit a dobles');}}},'Dona d\'alta')));
@@ -545,7 +545,7 @@ function loadXlsx(fi){const file=fi.files[0];if(!file)return toast('Tria un fitx
   const hd=rows[0].map(x=>String(x||'').toLowerCase());const ci=(re)=>hd.findIndex(x=>re.test(x));const cn=ci(/nom|jugador/),cp=ci(/pos|lloc|clas/),cb=ci(/naix|edat|data/),cI=ci(/indiv/),cD=ci(/dobl/),cPa=ci(/parell/);
   const yes=v=>/^(s[ií]?|1|x|true|yes|y)$/i.test(String(v==null?'':v).trim());
   if(cn<0||cb<0)return toast('No trobo les columnes nom i data de naixement');
-  let list=rows.slice(1).filter(x=>x[cn]).map((x,i)=>{let b=x[cb];if(b instanceof Date)b=b.toISOString().slice(0,10);else if(typeof b==='number')b=new Date(Math.round((b-25569)*864e5)).toISOString().slice(0,10);else if(typeof b==='string'&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(b)){const[d,m,y]=b.split('/');b=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');}
+  let list=rows.slice(1).filter(x=>x[cn]).map((x,i)=>{let b=x[cb];if(b instanceof Date){const t=new Date(b.getTime()+432e5);b=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}else if(typeof b==='number')b=new Date(Math.round((b-25569)*864e5)).toISOString().slice(0,10);else if(typeof b==='string'&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(b)){const[d,m,y]=b.split('/');b=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');}
     const ind=cI<0?true:yes(x[cI]),dob=cD<0?false:yes(x[cD]),pa=cPa>=0&&x[cPa]!=null&&String(x[cPa]).trim()!==''?String(x[cPa]).trim():'';
     const pos=cp>=0&&Number(x[cp])?Number(x[cp]):(ind?i+1:1e6+i);
     return[String(x[cn]).trim(),String(b||''),ind?1:0,dob?1:0,pa,pos];}).sort((a,b)=>a[5]-b[5]).map(x=>x.slice(0,5));
