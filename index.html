@@ -121,13 +121,13 @@ function awardInfo(){const lists={prev:S.months[0].start.map(x=>x.n)};
 const normK=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
 /* ===== Utilitats UI ===== */
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in(attrs||{})){const v=attrs[k];if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v);}
-  kids.flat().forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c));});return e;}
+  kids.flat(Infinity).forEach(c=>{if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c));});return e;}
 function modal(content){const m=h('div',{class:'modal',onclick:e=>{if(e.target===m)m.remove()}},h('div',{},content));document.body.appendChild(m);return m;}
 function ask(msg,okTxt,fn){const m=modal([h('p',{},msg),h('button',{class:'btn red',onclick:()=>{m.remove();fn()}},okTxt),h('button',{class:'btn sec',onclick:()=>m.remove()},'Cancel·la')]);}
 function stTag(m){if(m.st==='played')return h('span',{class:'tag ok'},m.ga+'-'+m.gb);if(m.st==='wo')return h('span',{class:'tag wo'},'W.O.');if(m.st==='rain')return h('span',{class:'tag'},'🌧 Meteo');if(m.st==='noagree')return h('span',{class:'tag'},'Sense acord');return h('span',{class:'tag pend'},'Pendent');}
-function matchRow(m,who){const o=who?(m.a===who?m.b:m.a):null;const canEdit=!cur().end&&cur().pairs.includes(m)&&cur().status==='open'&&(isAdmin||(who&&me&&who===me&&(m.a===me||m.b===me)));
+function matchRow(m,who,ttl){const o=who?(m.a===who?m.b:m.a):null;const canEdit=!cur().end&&cur().pairs.includes(m)&&cur().status==='open'&&(isAdmin||(who&&me&&who===me&&(m.a===me||m.b===me)));
   const mine=who?pairPoints(m)[m.a===who?0:1]:null;
-  return h('div',{class:'match'},h('div',{},who?h('b',{},'vs '+o):h('span',{},h('b',{},m.a),' – ',h('b',{},m.b)),h('div',{class:'mut'},m.st==='played'?(m.ga+'-'+m.gb+(who?' · '+mine+' pts':'')):m.st==='wo'?('W.O. de '+m.absent+(who?' · '+mine+' pts':'')):m.st==='rain'?'Suspès per meteorologia · 2 pts cadascun':m.st==='noagree'?'Sense acord · 0 pts':'Pendent de jugar')),
+  return h('div',{class:'match'},h('div',{},who?(ttl||h('b',{},'vs '+o)):h('span',{},h('b',{},m.a),' – ',h('b',{},m.b)),h('div',{class:'mut'},m.st==='played'?(m.ga+'-'+m.gb+(who?' · '+mine+' pts':'')):m.st==='wo'?('W.O. de '+m.absent+(who?' · '+mine+' pts':'')):m.st==='rain'?'Suspès per meteorologia · 2 pts cadascun':m.st==='noagree'?'Sense acord · 0 pts':'Pendent de jugar')),
     h('div',{},stTag(m),canEdit?h('button',{class:'btn sm sec',onclick:()=>editMatch(m)},'✎'):null));}
 function editMatch(m){let type=m.st==='pend'?'played':m.st;let ga=m.st==='played'?m.ga:null,gb=m.st==='played'?m.gb:null,absent=m.absent||m.a;
   const box=h('div');const render=()=>{box.replaceChildren(...[
@@ -355,8 +355,10 @@ function vMeus(){const mo=cur(),f=h('div');
   f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),(adminHold?h('button',{class:'btn sec sm',onclick:returnAdmin},'Torna a admin'):null)),
      h('div',{class:'mut'},inMonth?('Posició actual: '+(live(mo).findIndex(x=>x.n===me)+1)+' · '+(live(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
   const ms=mo.pairs.filter(p=>p.a===me||p.b===me);
-  f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?ms.map(m=>matchRow(m,me)):h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
-    h('p',{class:'mut'},'Toca ✎ per introduir el resultat. Compta directament.')));return f;}
+  f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?(()=>{const ix=n=>mo.start.findIndex(x=>x.n===n),opp=m=>m.a===me?m.b:m.a;
+      return ms.slice().sort((x,y)=>ix(opp(x))-ix(opp(y))).map(m=>{const o=opp(m),up=ix(o)<ix(me),nm=(n,t)=>h(t?'b':'span',{},(ix(n)+1)+'. '+(n===me?'Tu':n));
+        return matchRow(m,me,h('span',{},nm(up?o:me,true),' – ',nm(up?me:o,false)));});})():h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
+    h('p',{class:'mut'},'En negreta: qui truca i posa les pilotes (el de dalt de la classificació d\'inici de mes). Toca ✎ per introduir el resultat. Compta directament.')));return f;}
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function nameMatch(n,q){const ws=norm(n).split(/\s+/),qs=norm(q).trim().split(/\s+/).filter(Boolean);return qs.every(x=>ws.some(w=>w.startsWith(x)));}
 function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4),y=+s.slice(4);const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
