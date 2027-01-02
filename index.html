@@ -88,8 +88,6 @@ function sortStand(arr){return arr.sort((a,b)=>b.pts-a.pts||(a.nou||0)-(b.nou||0
 function live(mo){if(S.months[0]===mo&&mo.pairs.every(p=>p.st==='pend')&&!(mo.adj||[]).length)return mo.start.map(x=>({n:x.n,base:x.pts,mes:0,reg:0,pts:x.pts})); // gener sense cap resultat: es manté l'ordre de l'any anterior
   const mp=monthPts(mo),ad={};(mo.adj||[]).forEach(a=>{ad[a.n]=(ad[a.n]||0)+a.pts;});
   return sortStand(mo.start.map(x=>{const g=mp[x.n]||0,r=ad[x.n]||0;return{n:x.n,base:x.pts,mes:g+r,reg:r,pts:x.pts+g+r,nou:x.nou||0};}));}
-// classificació oficial: fixa durant el mes, només canvia en tancar-lo
-function standing(mo){if(mo.status==='closed')return mo.end;const M={};live(mo).forEach(r=>{M[r.n]=r.mes;});return mo.start.map(x=>({n:x.n,pts:x.pts,mes:M[x.n]||0}));}
 function cur(){return S.months[S.months.length-1];}
 function closeMonth(){const mo=cur();mo.pairs.forEach(p=>{if(p.st==='pend'){p.st='noagree';p.auto=true;}});
   mo.adj=mo.adj||[];const lastN=mo.start.length?mo.start[mo.start.length-1].n:null;if(lastN&&!mo.adj.some(a=>a.comp))mo.adj.push({id:'comp'+Date.now().toString(36),n:lastN,pts:3,reason:'Compensació: l\'últim de la classificació juga un partit menys',t:Date.now(),comp:true});
@@ -343,27 +341,27 @@ function adminDobles(){const D=S.dob,f=h('div',{class:'card'});
     const mm=modal(box);rd();}
   dRefresh=draw;draw();return f;}
 /* ===== Vistes ===== */
-function vClassif(){const mo=cur(),L=standing(mo),f=h('div');
+function vClassif(){const mo=cur(),L=live(mo),f=h('div');
   f.append(h('div',{class:'card'},h('div',{class:'mut'},S.finished?'Campionat '+S.year+' acabat':'Mes en curs'),h('div',{class:'big'},S.finished?(isAdmin?'🏆 '+(awardInfo().done?awardInfo().rows[0].n:S.champion):'🎾 Temporada acabada'):mo.name+' '+S.year),
     S.finished?h('div',{class:'mut'},isAdmin?'Guanyador final (suma de posicions, pestanya Premis)':'Podeu consultar els mesos a l\'Historial'):h('div',{class:'mut'},'Partits jugats: '+mo.pairs.filter(p=>p.st!=='pend').length+' de '+mo.pairs.length+' · Cal jugar abans de l\'últim dia del mes')));
-  const show=L;
-  f.append(h('div',{class:'card'},h('h2',{},'Classificació'+(S.finished?' final':' a l\'inici de '+mo.name)),
+  const show=S.finished?S.months[S.months.length-1].end.map(x=>({...x,base:x.pts-x.mes})):L;
+  f.append(h('div',{class:'card'},h('h2',{},'Classificació'+(S.finished?' final':' provisional')),
     table(show.map((x,i)=>({...x,i,cls:x.n===me?'me':''})),[{t:'#',f:r=>r.i+1===1?'🥇':r.i+1===2?'🥈':r.i+1===3?'🥉':r.i+1},{t:'Jugador',f:r=>{const ad=(mo.adj||[]).filter(a=>a.n===r.n);return h('div',{},r.n,ad.length?h('div',{class:'mut'},'inclou regularització '+ad.map(a=>(a.pts>0?'+':'')+a.pts+' ('+a.reason+')').join('; ')):null);}},{t:'Punts',n:1,f:r=>h('b',{},r.pts)},{t:'Mes',n:1,f:r=>r.mes?(r.mes>0?'+':'')+r.mes:'·'}]),
-    h('p',{class:'mut'},'Punts inicials segons la classificació de l\'any anterior: 5 als 5 primers, 4 als 5 següents… 1 a la cua. Empat a punts: va per sobre el de més edat. Els punts del mes se sumen quan es tanca el mes.')));return f;}
+    h('p',{class:'mut'},'Punts inicials segons la classificació de l\'any anterior: 5 als 5 primers, 4 als 5 següents… 1 a la cua. Empat a punts: va per sobre el de més edat.')));return f;}
 function vMeus(){const mo=cur(),f=h('div');
   if(!me&&pendingMe){f.append(verifyCard());return f;}
   if(!me){f.append(h('div',{class:'card'},h('h2',{},'Qui ets?'),selectMe()));return f;}
   const inMonth=mo.start.some(x=>x.n===me);
   f.append(h('div',{class:'card'},h('div',{class:'row'},h('div',{},h('div',{class:'mut'},'Jugador'),h('div',{class:'big'},me)),(adminHold?h('button',{class:'btn sec sm',onclick:returnAdmin},'Torna a admin'):null)),
-     h('div',{class:'mut'},inMonth?('Posició actual: '+(standing(mo).findIndex(x=>x.n===me)+1)+' · '+(standing(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
+     h('div',{class:'mut'},inMonth?('Posició actual: '+(live(mo).findIndex(x=>x.n===me)+1)+' · '+(live(mo).find(x=>x.n===me)||{pts:0}).pts+' punts'):'No juguen l\'individual aquest mes')));
   const ms=mo.pairs.filter(p=>p.a===me||p.b===me);
   f.append(h('div',{class:'card'},h('h2',{},'Els meus rivals de '+mo.name),inMonth?(ms.length?ms.map(m=>matchRow(m,me)):h('p',{},'Sense partits')):h('p',{},'No ets a la classificació d\'aquest mes.'),
     h('p',{class:'mut'},'Toca ✎ per introduir el resultat. Compta directament.')));return f;}
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function nameMatch(n,q){const ws=norm(n).split(/\s+/),qs=norm(q).trim().split(/\s+/).filter(Boolean);return qs.every(x=>ws.some(w=>w.startsWith(x)));}
-function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==6&&s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4);let y=+s.slice(4);if(s.length===6)y+=y<=new Date().getFullYear()%100?2000:1900;const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
+function parseD(s){s=String(s||'').replace(/\D/g,'');if(s.length!==8)return '';const d=+s.slice(0,2),m=+s.slice(2,4),y=+s.slice(4);const dt=new Date(Date.UTC(y,m-1,d));if(y<1900||y>2100||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)return '';return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');}
 function fmtD(iso){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
-function dateInput(iso){const i=h('input',{type:'text',inputmode:'numeric',placeholder:'dd/mm/aa',maxlength:'10',autocomplete:'off',value:fmtD(iso)});
+function dateInput(iso){const i=h('input',{type:'text',inputmode:'numeric',placeholder:'dd/mm/aaaa',maxlength:'10',autocomplete:'off',value:fmtD(iso)});
   i.addEventListener('input',()=>{const g=i.value.replace(/\D/g,'').slice(0,8);i.value=g.length>4?g.slice(0,2)+'/'+g.slice(2,4)+'/'+g.slice(4):g.length>2?g.slice(0,2)+'/'+g.slice(2):g;});
   i.iso=()=>parseD(i.value);return i;}
 function picker(names,ph,onPick){const box=h('div');box.value='';const inp=h('input',{placeholder:ph,autocomplete:'off'});const list=h('div');
@@ -408,7 +406,7 @@ function vHist(){const f=h('div');const ys=S.archiveYears||[];
 
 function vPremis(){const f=h('div'),closed=S.months.filter(m=>m.end);
   f.append(h('div',{class:'card'},h('h2',{},'🏅 Primer de cada mes'),
-    closed.length?closed.map(m=>h('div',{class:'match'},h('b',{},m.name),h('span',{},'🥇 '+m.winner+' · '+m.end[0].pts+' pts'))):h('p',{class:'mut'},'Encara no hi ha cap mes tancat.')));
+    [S.months[0].start.length?h('div',{class:'match'},h('b',{},'Desembre '+(S.year-1)),h('span',{},'🥇 '+S.months[0].start[0].n)):null,...closed.filter(m=>m.name!=='Desembre').map(m=>h('div',{class:'match'},h('b',{},m.name),h('span',{},'🥇 '+m.winner+' · '+m.end[0].pts+' pts')))]));
   if(!isAdmin)return f;
   const A=awardInfo();
   f.append(h('div',{class:'card'},h('h2',{},'Premi final: suma de posicions (només administrador)'),
@@ -421,7 +419,7 @@ function adminPlayers(){const detail=h('div');
   const pk=picker(allNames(),'Cerca un jugador (primeres lletres)…',n=>show(n));
   function show(n){detail.replaceChildren();const pa=S.pendingAlta.find(x=>x.name===n);
     if(pa){detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag pend'},'Alta programada (entra en tancar el mes)')),
-      h('div',{class:'mut'},'Data de naixement'),(()=>{const di=dateInput(pa.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aa)');pa.birth=v;await save();toast('Data desada')});return di;})(),
+      h('div',{class:'mut'},'Data de naixement'),(()=>{const di=dateInput(pa.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');pa.birth=v;await save();toast('Data desada')});return di;})(),
       h('div',{class:'row',style:'margin:8px 0'},h('span',{},'Dobles: '+(pa.dobles?'sí':'no')),h('button',{class:'btn sm sec',onclick:async()=>{pa.dobles=!pa.dobles;await save();show(n);toast(pa.dobles?'Juga dobles':'Ja no juga dobles')}},pa.dobles?'Treu de dobles':'Afegeix a dobles')),
       h('button',{class:'btn sec',onclick:async()=>{S.pendingAlta=S.pendingAlta.filter(x=>x.name!==n);await save();detail.replaceChildren();toast('Alta cancel·lada')}},'Cancel·la l\'alta')));return;}
     const p=S.players[n];if(!p)return;const pend=S.pendingBaixa.includes(n);
@@ -429,7 +427,7 @@ function adminPlayers(){const detail=h('div');
     const st=pend?['pend','Individual: baixa programada (efectiva en tancar el mes)']:p.active?['ok','Individual: sí']:['wo','Individual: no'];
     detail.append(h('div',{class:'card',style:'margin-top:8px'},h('div',{class:'row'},h('b',{},n),h('span',{class:'tag '+st[0]},st[1])),
       h('div',{class:'mut'},'Data de naixement'+(!p.birth?' · SENSE DATA':cnt>1?' · repetida amb algú altre':'')),
-      (()=>{const di=dateInput(p.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aa)');p.birth=v;await save();toast('Data desada');show(n)});return di;})(),
+      (()=>{const di=dateInput(p.birth);di.addEventListener('change',async()=>{const v=di.iso();if(!v)return toast('Data no vàlida (dd/mm/aaaa)');p.birth=v;await save();toast('Data desada');show(n)});return di;})(),
       h('div',{class:'row',style:'margin:8px 0'},h('span',{},'Dobles: '+(p.dobles?'sí':'no')),h('button',{class:'btn sm sec',onclick:async()=>{if(p.dobles&&S.dob&&dOf(n))return toast('Està en una parella: canvia-li primer el jugador a Dobles');p.dobles=!p.dobles;await save();show(n);drawDb();if(dRefresh)dRefresh();toast(p.dobles?'Juga dobles':'Ja no juga dobles')}},p.dobles?'Treu de dobles':'Afegeix a dobles')),
       p.active&&!pend?h('button',{class:'btn red',onclick:()=>ask('Baixa de '+n+': els seus partits i punts ja jugats es conserven; només desapareix de la classificació i dels rivals del mes següent (es farà en tancar el mes).','Dona de baixa',async()=>{S.pendingBaixa.push(n);await save();show(n);toast('Baixa programada')})},'Dona de baixa de l\'individual'):null,
       (!p.active&&!pend)?h('button',{class:'btn',onclick:()=>ask('Reactivar '+n+': entrarà a l\'última posició amb els punts de l\'últim, en tancar el mes.','Reactiva',async()=>{S.pendingAlta.push({name:n,birth:p.birth||''});await save();show(n);toast('Reactivació programada')})},'Reactiva a l\'individual'):null,
@@ -456,7 +454,7 @@ function adminPlayers(){const detail=h('div');
   drawDb();const addForm=h('details',{class:'sub',style:'margin-bottom:8px'},h('summary',{},'+ Nou jugador'),h('div',{style:'padding-top:8px'},
     addIn,h('div',{class:'mut'},'Data de naixement'),bIn,
     h('label',{style:'display:block;margin:8px 0'},cInd,' Juga l\'individual (rànquing)'),h('label',{style:'display:block;margin:8px 0'},cDob,' Juga dobles'),
-    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.iso())return toast('Cal nom i una data de naixement vàlida (dd/mm/aa)');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
+    h('button',{class:'btn',onclick:async()=>{const n=addIn.value.trim();if(!n||!bIn.iso())return toast('Cal nom i una data de naixement vàlida (dd/mm/aaaa)');if(S.players[n]||S.pendingAlta.some(a=>a.name===n))return toast('Ja existeix');
       if(!cInd.checked&&!cDob.checked)return toast('Marca almenys una modalitat');
       if(cInd.checked){S.pendingAlta.push({name:n,birth:bIn.iso(),dobles:cDob.checked});await save();render_();toast('Alta programada: entra a l\'última posició de l\'individual en tancar el mes');}
       else{S.players[n]={birth:bIn.iso(),active:false,dobles:true,par:''};await save();render_();toast('Jugador afegit a dobles');}}},'Dona d\'alta')));
@@ -547,14 +545,14 @@ function loadXlsx(fi){const file=fi.files[0];if(!file)return toast('Tria un fitx
   const hd=rows[0].map(x=>String(x||'').toLowerCase());const ci=(re)=>hd.findIndex(x=>re.test(x));const cn=ci(/nom|jugador/),cp=ci(/pos|lloc|clas/),cb=ci(/naix|edat|data/),cI=ci(/indiv/),cD=ci(/dobl/),cPa=ci(/parell/);
   const yes=v=>/^(s[ií]?|1|x|true|yes|y)$/i.test(String(v==null?'':v).trim());
   if(cn<0||cb<0)return toast('No trobo les columnes nom i data de naixement');
-  let list=rows.slice(1).filter(x=>x[cn]).map((x,i)=>{let b=x[cb];if(b instanceof Date){const t=new Date(b.getTime()+432e5);b=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}else if(typeof b==='number')b=new Date(Math.round((b-25569)*864e5)).toISOString().slice(0,10);else if(typeof b==='string'&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(b)){const[d,m,y]=b.split('/');b=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');}
+  let list=rows.slice(1).filter(x=>x[cn]).map((x,i)=>{let b=x[cb];if(b instanceof Date)b=b.toISOString().slice(0,10);else if(typeof b==='number')b=new Date(Math.round((b-25569)*864e5)).toISOString().slice(0,10);else if(typeof b==='string'&&/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(b)){const[d,m,y]=b.split('/');b=y+'-'+m.padStart(2,'0')+'-'+d.padStart(2,'0');}
     const ind=cI<0?true:yes(x[cI]),dob=cD<0?false:yes(x[cD]),pa=cPa>=0&&x[cPa]!=null&&String(x[cPa]).trim()!==''?String(x[cPa]).trim():'';
     const pos=cp>=0&&Number(x[cp])?Number(x[cp]):(ind?i+1:1e6+i);
     return[String(x[cn]).trim(),String(b||''),ind?1:0,dob?1:0,pa,pos];}).sort((a,b)=>a[5]-b[5]).map(x=>x.slice(0,5));
   const dupN=list.map(x=>x[0]).filter((n,i,a)=>a.indexOf(n)!==i);if(dupN.length)return toast('Noms repetits a l\'Excel: '+[...new Set(dupN)].join(', '));
   const nInd=list.filter(x=>x[2]===1).length,nDob=list.filter(x=>x[3]===1).length;
   if(nInd<10)return toast('Calen almenys 10 jugadors a l\'individual');
-  ask('Es carregaran '+list.length+' jugadors ('+nInd+' individual, '+nDob+' dobles) i es reiniciarà el campionat (es perden els resultats actuals).','Carrega',async()=>{const pw=S.adminPw;const now=new Date();S=newYear(list,now.getFullYear()+(now.getMonth()>=10?1:0));S.adminPw=pw;await save();render_();toast('Llista carregada')});
+  ask('Es carregaran '+list.length+' jugadors ('+nInd+' individual, '+nDob+' dobles) i es reiniciarà el campionat (es perden els resultats actuals).','Carrega',async()=>{const pw=S.adminPw;S=newYear(list,S.year+1);S.adminPw=pw;await save();render_();toast('Llista carregada')});
   }catch(err){toast('Error llegint el fitxer')}};r.readAsArrayBuffer(file);}
 /* ===== Navegació ===== */
 const TABS=[['cls','🏆','Classif.',vClassif],['meus','🎾','Els meus',vMeus],['res','📋','Resultats',vResultats],['his','🕘','Historial',vHist],['premis','🏅','Premis',vPremis],['adm','⚙️','Admin',vAdmin]];
